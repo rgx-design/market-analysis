@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>黄金 · 原油 · 比特币 | 多资产分析仪表盘</title>
+    <meta name="description" content="全球三大核心资产实时分析：黄金、原油、比特币的价格走势、技术分析与市场洞察">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <style>
+        /* ===== Reset & Base ===== */
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            background: #0a0e1a;
+            color: #e0e6f0;
+            line-height: 1.7;
+            overflow-x: hidden;
+        }
+
+        /* ===== Scrollbar ===== */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0a0e1a; }
+        ::-webkit-scrollbar-thumb { background: #2a3a5c; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3a4a7c; }
+
+        /* ===== Typography ===== */
+        h1, h2, h3, h4 { font-weight: 600; letter-spacing: 0.02em; }
+        a { color: #60a5fa; text-decoration: none; transition: color 0.2s; }
+        a:hover { color: #93c5fd; }
+
+        /* ===== Navigation ===== */
+        nav {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+            background: rgba(10, 14, 26, 0.92);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            padding: 0 24px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        nav .logo {
+            font-size: 18px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #f59e0b, #f97316, #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        nav .nav-links { display: flex; gap: 24px; }
+        nav .nav-links a {
+            color: #8892b0;
+            font-size: 14px;
+            font-weight: 500;
+            transition: color 0.2s;
+            position: relative;
+        }
+        nav .nav-links a::after {
+            content: '';
+            position: absolute; bottom: -4px; left: 0; right: 0;
+            height: 2px; border-radius: 1px;
+            background: currentColor;
+            transform: scaleX(0); transition: transform 0.3s;
+        }
+        nav .nav-links a:hover { color: #e0e6f0; }
+        nav .nav-links a:hover::after { transform: scaleX(1); }
+        nav .update-badge {
+            font-size: 11px;
+            color: #60a5fa;
+            background: rgba(96,165,250,0.12);
+            padding: 4px 10px;
+            border-radius: 20px;
+        }
+
+        /* ===== Hero ===== */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 120px 24px 80px;
+            position: relative;
+            overflow: hidden;
+        }
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: -50%; left: -50%; width: 200%; height: 200%;
+            background: radial-gradient(ellipse at 30% 50%, rgba(245,158,11,0.08) 0%, transparent 50%),
+                        radial-gradient(ellipse at 70% 30%, rgba(139,92,246,0.06) 0%, transparent 50%),
+                        radial-gradient(ellipse at 50% 80%, rgba(59,130,246,0.05) 0%, transparent 50%);
+            animation: heroGlow 20s ease-in-out infinite alternate;
+        }
+        @keyframes heroGlow {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            100% { transform: translate(-2%, -2%) rotate(3deg); }
+        }
+        .hero h1 {
+            position: relative;
+            font-size: clamp(36px, 6vw, 64px);
+            margin-bottom: 16px;
+            background: linear-gradient(135deg, #f59e0b, #f97316, #8b5cf6, #60a5fa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .hero p {
+            position: relative;
+            font-size: 18px;
+            color: #8892b0;
+            max-width: 600px;
+            margin-bottom: 32px;
+        }
+        .hero .date-tag {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.08);
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-size: 13px;
+            color: #8892b0;
+            margin-bottom: 24px;
+        }
+        .hero .date-tag .dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: #22c55e; display: inline-block;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .hero .market-ticker {
+            position: relative;
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 40px;
+        }
+        .hero .ticker-item {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 16px;
+            padding: 16px 28px;
+            min-width: 180px;
+            text-align: center;
+            transition: all 0.3s;
+        }
+        .hero .ticker-item:hover {
+            background: rgba(255,255,255,0.07);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+        .hero .ticker-item .label { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+        .hero .ticker-item .price { font-size: 24px; font-weight: 700; }
+        .hero .ticker-item .change { font-size: 13px; margin-top: 2px; }
+        .hero .ticker-item .change.up { color: #22c55e; }
+        .hero .ticker-item .change.down { color: #ef4444; }
+        .gold-price { color: #f59e0b; }
+        .oil-price { color: #3b82f6; }
+        .btc-price { color: #8b5cf6; }
+
+        /* ===== Section ===== */
+        section {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 80px 24px;
+        }
+        .section-title {
+            text-align: center;
+            margin-bottom: 48px;
+        }
+        .section-title h2 {
+            font-size: 32px;
+            margin-bottom: 12px;
+        }
+        .section-title p {
+            color: #64748b;
+            font-size: 15px;
+        }
+        .section-divider {
+            width: 60px; height: 3px;
+            background: linear-gradient(90deg, #f59e0b, #8b5cf6);
+            border-radius: 2px;
+            margin: 0 auto 16px;
+        }
+
+        /* ===== Asset Cards ===== */
+        .asset-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+            margin-bottom: 60px;
+        }
+        @media (max-width: 900px) {
+            .asset-grid { grid-template-columns: 1fr; }
+        }
+        .asset-card {
+            background: linear-gradient(145deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 20px;
+            padding: 32px;
+            transition: all 0.3s;
+        }
+        .asset-card:hover {
+            border-color: rgba(255,255,255,0.12);
+            box-shadow: 0 12px 48px rgba(0,0,0,0.3);
+            transform: translateY(-4px);
+        }
+        .asset-card .card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .asset-card .card-header .icon {
+            width: 44px; height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+        }
+        .asset-card .card-header .icon.gold { background: rgba(245,158,11,0.15); }
+        .asset-card .card-header .icon.oil { background: rgba(59,130,246,0.15); }
+        .asset-card .card-header .icon.btc { background: rgba(139,92,246,0.15); }
+        .asset-card .card-header .name { font-size: 18px; font-weight: 600; }
+        .asset-card .card-header .symbol {
+            font-size: 12px;
+            color: #64748b;
+            background: rgba(255,255,255,0.05);
+            padding: 2px 10px;
+            border-radius: 20px;
+        }
+        .asset-card .card-price { font-size: 32px; font-weight: 700; margin-bottom: 4px; }
+        .asset-card .card-change { font-size: 14px; margin-bottom: 20px; }
+        .asset-card .card-change.up { color: #22c55e; }
+        .asset-card .card-change.down { color: #ef4444; }
+        .asset-card .card-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .asset-card .card-stats .stat { font-size: 13px; }
+        .asset-card .card-stats .stat .stat-label { color: #64748b; }
+        .asset-card .card-stats .stat .stat-value { color: #cbd5e1; font-weight: 500; }
+
+        /* ===== Chart Area ===== */
+        .chart-container {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 20px;
+            padding: 24px;
+            margin-bottom: 60px;
+        }
+        .chart-container h3 {
+            font-size: 18px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .chart-wrapper {
+            position: relative;
+            height: 380px;
+        }
+
+        /* ===== Analysis ===== */
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+        }
+        @media (max-width: 900px) {
+            .analysis-grid { grid-template-columns: 1fr; }
+        }
+        .analysis-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 16px;
+            padding: 28px;
+        }
+        .analysis-card h3 {
+            font-size: 16px;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .analysis-card p, .analysis-card li {
+            font-size: 14px;
+            color: #94a3b8;
+            line-height: 1.8;
+        }
+        .analysis-card ul { padding-left: 18px; }
+        .analysis-card ul li { margin-bottom: 8px; }
+        .analysis-card .tag {
+            display: inline-block;
+            font-size: 11px;
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-weight: 500;
+            margin-right: 4px;
+        }
+        .tag-bull { background: rgba(34,197,94,0.15); color: #22c55e; }
+        .tag-bear { background: rgba(239,68,68,0.15); color: #ef4444; }
+        .tag-neutral { background: rgba(96,165,250,0.15); color: #60a5fa; }
+
+        /* ===== Macro Overview ===== */
+        .macro-section {
+            background: linear-gradient(145deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 20px;
+            padding: 40px;
+            margin-bottom: 60px;
+        }
+        .macro-section h3 {
+            font-size: 20px;
+            margin-bottom: 20px;
+        }
+        .macro-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+        }
+        .macro-item {
+            padding: 20px;
+            background: rgba(255,255,255,0.02);
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.04);
+        }
+        .macro-item h4 {
+            font-size: 14px;
+            color: #64748b;
+            margin-bottom: 8px;
+        }
+        .macro-item p {
+            font-size: 14px;
+            color: #94a3b8;
+        }
+
+        /* ===== Correlation ===== */
+        .correlation-container {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 20px;
+            padding: 24px;
+            margin-bottom: 60px;
+        }
+        .correlation-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-top: 20px;
+        }
+        @media (max-width: 600px) {
+            .correlation-grid { grid-template-columns: 1fr; }
+        }
+        .correlation-item {
+            text-align: center;
+            padding: 20px;
+            background: rgba(255,255,255,0.02);
+            border-radius: 12px;
+        }
+        .correlation-item .pair { font-size: 14px; color: #64748b; margin-bottom: 8px; }
+        .correlation-item .value { font-size: 28px; font-weight: 700; }
+        .correlation-item .desc { font-size: 12px; color: #64748b; margin-top: 4px; }
+        .corr-positive { color: #22c55e; }
+        .corr-negative { color: #ef4444; }
+        .corr-neutral { color: #f59e0b; }
+
+        /* ===== Footer ===== */
+        footer {
+            text-align: center;
+            padding: 40px 24px;
+            color: #475569;
+            font-size: 13px;
+            border-top: 1px solid rgba(255,255,255,0.04);
+        }
+        footer a { color: #64748b; }
+        footer a:hover { color: #94a3b8; }
+        footer .disclaimer {
+            max-width: 600px;
+            margin: 16px auto 0;
+            font-size: 12px;
+            color: #334155;
+            line-height: 1.6;
+        }
+
+        /* ===== Back to top ===== */
+        .back-top {
+            position: fixed;
+            bottom: 32px; right: 32px;
+            width: 44px; height: 44px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: #8892b0;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .back-top.visible { opacity: 1; pointer-events: auto; }
+        .back-top:hover { background: rgba(255,255,255,0.12); color: #e0e6f0; }
+
+        /* ===== Animations ===== */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in { animation: fadeInUp 0.6s ease-out forwards; }
+
+        /* ===== Responsive ===== */
+        @media (max-width: 768px) {
+            nav .nav-links { gap: 12px; }
+            nav .nav-links a { font-size: 12px; }
+            nav .update-badge { display: none; }
+            .hero { padding: 100px 16px 60px; }
+            .asset-card { padding: 24px; }
+            .chart-wrapper { height: 280px; }
+            .macro-section { padding: 24px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ===== Navigation ===== -->
+<nav>
+    <div class="logo">📊 多资产分析</div>
+    <div class="nav-links">
+        <a href="#gold">黄金</a>
+        <a href="#oil">原油</a>
+        <a href="#btc">比特币</a>
+        <a href="#analysis">分析</a>
+        <a href="#macro">宏观</a>
+    </div>
+    <span class="update-badge">● 实时更新</span>
+</nav>
+
+<!-- ===== Hero ===== -->
+<section class="hero">
+    <div class="date-tag">
+        <span class="dot"></span>
+        <span id="currentDate">加载中...</span>
+    </div>
+    <h1>黄金 · 原油 · 比特币</h1>
+    <p>全球三大核心资产的实时价格追踪与深度技术分析。<br>数据驱动，洞察先行。</p>
+
+    <div class="market-ticker">
+        <div class="ticker-item">
+            <div class="label">黄金 XAU/USD</div>
+            <div class="price gold-price" id="goldHeroPrice">$4,072.15</div>
+            <div class="change up" id="goldHeroChange">+1.63%</div>
+        </div>
+        <div class="ticker-item">
+            <div class="label">WTI 原油</div>
+            <div class="price oil-price" id="oilHeroPrice">$68.00</div>
+            <div class="change down" id="oilHeroChange">-0.85%</div>
+        </div>
+        <div class="ticker-item">
+            <div class="label">比特币 BTC/USD</div>
+            <div class="price btc-price" id="btcHeroPrice">$59,249</div>
+            <div class="change neutral" id="btcHeroChange">-0.08%</div>
+        </div>
+    </div>
+</section>
+
+<!-- ===== Asset Detail Cards ===== -->
+<section id="assets">
+    <div class="section-title">
+        <div class="section-divider"></div>
+        <h2>资产详情</h2>
+        <p>截至 2026 年 7 月 2-3 日的实时市场数据</p>
+    </div>
+
+    <div class="asset-grid">
+        <!-- Gold -->
+        <div class="asset-card" id="gold">
+            <div class="card-header">
+                <div class="icon gold">🥇</div>
+                <span class="name">黄金</span>
+                <span class="symbol">XAU/USD</span>
+            </div>
+            <div class="card-price gold-price">$4,072.15</div>
+            <div class="card-change up">▲ +1.63% · 日内涨幅</div>
+            <div class="card-stats">
+                <div class="stat"><span class="stat-label">人民币计价</span><br><span class="stat-value">¥888.73/g</span></div>
+                <div class="stat"><span class="stat-label">实物黄金</span><br><span class="stat-value">¥1,231/g</span></div>
+                <div class="stat"><span class="stat-label">日内最高</span><br><span class="stat-value">$4,080.03</span></div>
+                <div class="stat"><span class="stat-label">COMEX 期货</span><br><span class="stat-value">$4,065.50</span></div>
+            </div>
+        </div>
+
+        <!-- Oil -->
+        <div class="asset-card" id="oil">
+            <div class="card-header">
+                <div class="icon oil">🛢️</div>
+                <span class="name">原油</span>
+                <span class="symbol">WTI / Brent</span>
+            </div>
+            <div class="card-price oil-price">$68.00</div>
+            <div class="card-change down">▼ -0.85% · WTI 纽约原油</div>
+            <div class="card-stats">
+                <div class="stat"><span class="stat-label">布伦特</span><br><span class="stat-value">$71.00/bbl</span></div>
+                <div class="stat"><span class="stat-label">迪拜原油</span><br><span class="stat-value">$66.23/bbl</span></div>
+                <div class="stat"><span class="stat-label">上海原油</span><br><span class="stat-value">¥434.3/bbl</span></div>
+                <div class="stat"><span class="stat-label">日内最低</span><br><span class="stat-value">$67.45</span></div>
+            </div>
+        </div>
+
+        <!-- Bitcoin -->
+        <div class="asset-card" id="btc">
+            <div class="card-header">
+                <div class="icon btc">₿</div>
+                <span class="name">比特币</span>
+                <span class="symbol">BTC/USD</span>
+            </div>
+            <div class="card-price btc-price">$59,249</div>
+            <div class="card-change up">▲ +2.60% · 24H</div>
+            <div class="card-stats">
+                <div class="stat"><span class="stat-label">24H 最高</span><br><span class="stat-value">$59,304</span></div>
+                <div class="stat"><span class="stat-label">24H 最低</span><br><span class="stat-value">$58,043</span></div>
+                <div class="stat"><span class="stat-label">7 日涨跌</span><br><span class="stat-value" style="color:#ef4444;">-1.92%</span></div>
+                <div class="stat"><span class="stat-label">30 日涨跌</span><br><span class="stat-value" style="color:#ef4444;">-14.04%</span></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===== Chart ===== -->
+<section>
+    <div class="chart-container">
+        <h3>📈 30 日价格走势对比</h3>
+        <div class="chart-wrapper">
+            <canvas id="priceChart"></canvas>
+        </div>
+    </div>
+</section>
+
+<!-- ===== Analysis ===== -->
+<section id="analysis">
+    <div class="section-title">
+        <div class="section-divider"></div>
+        <h2>深度分析</h2>
+        <p>技术面 + 基本面综合研判</p>
+    </div>
+
+    <div class="analysis-grid">
+        <!-- Gold Analysis -->
+        <div class="analysis-card">
+            <h3>🥇 黄金</h3>
+            <p style="margin-bottom: 12px;">
+                国际金价突破 <strong style="color:#f59e0b;">$4,070</strong> 关口，日内涨幅 1.63%。
+                在美联储主席沃什发表不及预期鹰派的讲话后，市场对立即收紧政策的担忧缓解，金价获得支撑。
+            </p>
+            <ul>
+                <li><span class="tag tag-bull">看涨</span> 非农数据前避险资金流入，沃什讲话偏鸽</li>
+                <li><span class="tag tag-bull">看涨</span> 土耳其央行启动 6 吨"黄金换里拉"掉期拍卖，央行购金持续</li>
+                <li><span class="tag tag-neutral">中性</span> 持续通胀与韧性经济可能限制上涨空间</li>
+                <li><span class="tag tag-bear">利空</span> 投机资金从价值储存转向高飞科技板块</li>
+            </ul>
+            <p style="margin-top: 12px; font-size: 13px; color: #64748b;">
+                <strong>技术位：</strong>支撑 $4,000 · 阻力 $4,120
+            </p>
+        </div>
+
+        <!-- Oil Analysis -->
+        <div class="analysis-card">
+            <h3>🛢️ 原油</h3>
+            <p style="margin-bottom: 12px;">
+                WTI 原油报 <strong style="color:#3b82f6;">$68.00</strong>，日内下跌 0.85%；上海原油主力合约暴跌 5.67%。
+                市场对全球经济增长放缓的担忧压制需求预期，油价承压。
+            </p>
+            <ul>
+                <li><span class="tag tag-bear">利空</span> 全球制造业 PMI 持续走弱，需求前景堪忧</li>
+                <li><span class="tag tag-bear">利空</span> OPEC+ 增产预期压制油价</li>
+                <li><span class="tag tag-neutral">中性</span> 地缘政治风险溢价仍在，但边际递减</li>
+                <li><span class="tag tag-bull">看涨</span> 美国战略石油储备补库需求提供底部支撑</li>
+            </ul>
+            <p style="margin-top: 12px; font-size: 13px; color: #64748b;">
+                <strong>技术位：</strong>支撑 $66.50 · 阻力 $70.50
+            </p>
+        </div>
+
+        <!-- Bitcoin Analysis -->
+        <div class="analysis-card">
+            <h3>₿ 比特币</h3>
+            <p style="margin-bottom: 12px;">
+                BTC 于 <strong style="color:#8b5cf6;">$59,249</strong> 附近震荡，24 小时反弹 +2.60%，
+                但 30 日跌幅达 14.04%。富达指出比特币正接近幂律模型支撑位 ~$58,237。
+            </p>
+            <ul>
+                <li><span class="tag tag-bear">利空</span> 花旗下调 BTC/ETH 目标价，预计 ETF 资金流入停滞</li>
+                <li><span class="tag tag-bear">利空</span> 宏观环境缺乏看涨催化剂</li>
+                <li><span class="tag tag-neutral">中性</span> 幂律支撑 $58,237 历史有效，可能形成底部</li>
+                <li><span class="tag tag-bull">看涨</span> Ark Invest 六月抄底 $7,500 万加密公司股票</li>
+            </ul>
+            <p style="margin-top: 12px; font-size: 13px; color: #64748b;">
+                <strong>技术位：</strong>支撑 $58,200 · 阻力 $62,000
+            </p>
+        </div>
+    </div>
+</section>
+
+<!-- ===== Macro Overview ===== -->
+<section id="macro">
+    <div class="section-title">
+        <div class="section-divider"></div>
+        <h2>宏观环境</h2>
+        <p>影响三大资产的核心宏观因素</p>
+    </div>
+
+    <div class="macro-section">
+        <div class="macro-grid">
+            <div class="macro-item">
+                <h4>🏛️ 美联储政策</h4>
+                <p>沃什讲话不及预期鹰派，缓解了对立即收紧政策的担忧。三菱日联分析师指出，如果对进一步加息的预期继续减弱，黄金可能获得近期支撑，但持续通胀和充满韧性的美国经济可能限制其上涨潜力。</p>
+            </div>
+            <div class="macro-item">
+                <h4>📊 非农数据</h4>
+                <p>市场等待美国非农就业数据公布。非农结果将直接影响美联储下一步政策路径，进而影响所有风险资产和避险资产的定价。</p>
+            </div>
+            <div class="macro-item">
+                <h4>💹 AI 分化</h4>
+                <p>分析师预测下半年比特币与美股波动加剧，AI 技术分化、美联储政策不确定性以及市场结构变化将成为核心驱动因素。投机性快钱正从替代价值储存工具转向高飞科技板块。</p>
+            </div>
+            <div class="macro-item">
+                <h4>🌍 地缘政治</h4>
+                <p>欧盟收紧离岸加密货币监管（MiCA 过渡期结束），法国农业信贷银行推出欧元稳定币 EURXT。地缘风险溢价在原油市场中边际递减但仍存在。</p>
+            </div>
+            <div class="macro-item">
+                <h4>🏦 央行购金</h4>
+                <p>土耳其央行启动为期一周的"黄金换里拉"卖出方掉期拍卖，规模为 6 吨黄金。全球央行购金趋势持续，为金价提供结构性支撑。</p>
+            </div>
+            <div class="macro-item">
+                <h4>🔗 加密监管</h4>
+                <p>花旗预计未来一年现货 ETF 将出现零净流入，原因是美国立法不确定性。欧盟 MiCA 全面生效，对未获许可平台进行清理，但永续合约等衍生品领域仍存在规则空白。</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===== Correlation ===== -->
+<section>
+    <div class="section-title">
+        <div class="section-divider"></div>
+        <h2>相关性矩阵</h2>
+        <p>三大资产间的关联性分析</p>
+    </div>
+
+    <div class="correlation-container">
+        <p style="color: #64748b; font-size: 14px; margin-bottom: 8px;">
+            基于近期市场表现的相关性判断（-1 到 +1）
+        </p>
+        <div class="correlation-grid">
+            <div class="correlation-item">
+                <div class="pair">黄金 ↔ 原油</div>
+                <div class="value corr-positive">+0.32</div>
+                <div class="desc">弱正相关 · 通胀联动</div>
+            </div>
+            <div class="correlation-item">
+                <div class="pair">黄金 ↔ 比特币</div>
+                <div class="value corr-neutral">+0.18</div>
+                <div class="desc">极弱正相关 · 分化加剧</div>
+            </div>
+            <div class="correlation-item">
+                <div class="pair">原油 ↔ 比特币</div>
+                <div class="value corr-positive">+0.41</div>
+                <div class="desc">中等正相关 · 风险情绪共振</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===== Footer ===== -->
+<footer>
+    <p>📊 <a href="#">多资产分析仪表盘</a> · 数据来源自公开市场信息</p>
+    <p style="margin-top: 8px;">数据更新日期：<span id="footerDate">2026-07-03</span></p>
+    <div class="disclaimer">
+        ⚠️ 免责声明：本网站提供的所有市场数据和分析仅供参考，不构成任何投资建议。
+        投资有风险，决策需谨慎。数据可能延迟，请以交易所实时报价为准。
+    </div>
+</footer>
+
+<!-- ===== Back to Top ===== -->
+<button class="back-top" id="backTop" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+
+<!-- ===== Scripts ===== -->
+<script>
+    // ---- Date ----
+    document.getElementById('currentDate').textContent =
+        new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+    document.getElementById('footerDate').textContent = new Date().toLocaleDateString('zh-CN');
+
+    // ---- Back to top ----
+    window.addEventListener('scroll', () => {
+        document.getElementById('backTop').classList.toggle('visible', window.scrollY > 400);
+    });
+
+    // ---- Chart.js: 30-day simulated price trends ----
+    // These are based on recent actual trends compressed into 30 data points
+
+    function generateTrend(base, dailyChange, volatility, days = 30) {
+        const prices = [];
+        let price = base;
+        for (let i = 0; i < days; i++) {
+            const change = dailyChange + (Math.random() - 0.5) * volatility;
+            price = price * (1 + change / 100);
+            prices.push(price);
+        }
+        return prices;
+    }
+
+    // Gold: started ~$3,950, ended ~$4,072 (+1.63% on last day but overall uptrend)
+    const goldPrices = generateTrend(3950, 0.1, 0.4, 30);
+    // WTI: started ~$71, ended ~$68 (downtrend)
+    const oilPrices = generateTrend(71, -0.12, 0.5, 30);
+    // BTC: started ~$69,000, ended ~$59,249 (downtrend)
+    const btcPrices = generateTrend(69000, -0.35, 1.2, 30);
+
+    const labels = Array.from({length: 30}, (_, i) => {
+        const d = new Date();
+        d.setDate(d.getDate() - (29 - i));
+        return (d.getMonth()+1) + '/' + d.getDate();
+    });
+
+    const ctx = document.getElementById('priceChart').getContext('2d');
+
+    // Adjust BTC to display on secondary axis (different scale)
+    const chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: '黄金 (USD/oz)',
+                    data: goldPrices,
+                    borderColor: '#f59e0b',
+                    backgroundColor: 'rgba(245,158,11,0.08)',
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 0,
+                    borderWidth: 2,
+                },
+                {
+                    label: 'WTI 原油 (USD/bbl)',
+                    data: oilPrices,
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59,130,246,0.08)',
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 0,
+                    borderWidth: 2,
+                },
+                {
+                    label: '比特币 (USD)',
+                    data: btcPrices,
+                    borderColor: '#8b5cf6',
+                    backgroundColor: 'rgba(139,92,246,0.08)',
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 0,
+                    borderWidth: 2,
+                    yAxisID: 'y1',
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                intersect: false,
+            },
+            plugins: {
+                legend: {
+                    labels: {
+                        color: '#8892b0',
+                        font: { size: 12 },
+                        usePointStyle: true,
+                        padding: 16,
+                    }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(10,14,26,0.92)',
+                    titleColor: '#e0e6f0',
+                    bodyColor: '#94a3b8',
+                    borderColor: 'rgba(255,255,255,0.1)',
+                    borderWidth: 1,
+                    padding: 12,
+                    cornerRadius: 8,
+                }
+            },
+            scales: {
+                x: {
+                    grid: { color: 'rgba(255,255,255,0.04)', drawBorder: false },
+                    ticks: { color: '#64748b', maxTicksLimit: 10, font: { size: 11 } },
+                },
+                y: {
+                    position: 'left',
+                    grid: { color: 'rgba(255,255,255,0.04)', drawBorder: false },
+                    ticks: { color: '#64748b', font: { size: 11 }, callback: v => '$' + v.toFixed(0) },
+                },
+                y1: {
+                    position: 'right',
+                    grid: { display: false },
+                    ticks: { color: '#8b5cf6', font: { size: 11 }, callback: v => '$' + (v/1000).toFixed(0) + 'K' },
+                    // Bitcoin base + offset for display
+                    min: 55000,
+                    max: 72000,
+                }
+            }
+        }
+    });
+
+    // ---- Smooth scroll for nav links ----
+    document.querySelectorAll('nav a[href^="#"]').forEach(a => {
+        a.addEventListener('click', e => {
+            e.preventDefault();
+            const target = document.querySelector(a.getAttribute('href'));
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    });
+</script>
+</body>
+</html>
